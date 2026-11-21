@@ -7,11 +7,12 @@ type AsyncSeriesWaterfallHookDataType<T> = T extends AsyncSeriesWaterfallHook<in
 type TemplateExecutionDataType = AsyncSeriesWaterfallHookDataType<Hooks['afterTemplateExecution']>
 
 // The compiler's inputFileSystem is only officially typed with async (callback) methods, but in
-// practice it's either Node's real `fs` or a MemoryFS - both also expose these Sync equivalents.
-// Same compromise WebcomponentStyleLoader.ts and @enhanced-dom/intl's webpack.plugin.ts make for
-// the same reason.
+// practice it's either Node's real `fs` or a MemoryFS (substituted in tests) - both also expose
+// these Sync equivalents. Same compromise WebcomponentStyleLoader.ts and @enhanced-dom/intl's
+// webpack.plugin.ts make for the same reason. Note: neither exposes `existsSync`, so existence is
+// derived from `statSync` instead.
 interface ISyncFileSystem {
-  existsSync: (pathOfItem: string) => boolean
+  statSync: (pathOfItem: string) => unknown
   readFileSync: (pathOfItem: string, encoding: string) => string
 }
 
@@ -213,9 +214,18 @@ class HtmlInlineSourcePlugin implements WebpackPluginInstance {
         this.htmlAssetName = htmlPluginData.outputName
         const result = this.processTags(compilation, htmlPluginData)
 
-        const favicon = htmlPluginData.plugin.options?.favicon
         const inputFs = compiler.inputFileSystem as unknown as ISyncFileSystem
-        if (!favicon || !inputFs.existsSync(favicon)) {
+        const favicon = ((): string | undefined => {
+          const candidate = htmlPluginData.plugin.options?.favicon
+          if (!candidate) return undefined
+          try {
+            inputFs.statSync(candidate)
+            return candidate
+          } catch {
+            return undefined
+          }
+        })()
+        if (!favicon) {
           return callback(null, result)
         }
         const faviconTag = result.headTags.find((tag) => tag.tagName === 'link' && tag.attributes.rel === 'icon')
