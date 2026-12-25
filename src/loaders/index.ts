@@ -4,11 +4,13 @@ import codeImport from 'remark-code-import'
 import imageUnwrap from 'rehype-unwrap-images'
 import imageImport from 'remark-embed-images'
 
-// Resolving `./WebcomponentStyleLoader`'s absolute path needs `require.resolve` (extensionless, so it
-// finds the `.ts` source under ts-jest and the compiled `.js` in the built output alike) - delegated
-// to a plain `.cjs` sibling since this file's own build output has no `require` at all (see that
-// file for why).
-import WebcomponentStyleLoader from './resolveWebcomponentStyleLoaderPath.cjs'
+// Resolving the loaders' absolute paths needs `require.resolve` (extensionless, so it finds the `.ts`
+// source under ts-jest and the compiled `.js` in the built output alike) - delegated to a plain `.cjs`
+// sibling since this file's own build output has no `require` at all (see that file for why).
+import loaderPaths from './loaderPaths.cjs'
+import { RawCssExport, wrapInLayerPlugin } from './layer.helpers'
+
+export { RawCssExport }
 
 // `enhanced-resolve`'s named exports aren't statically analyzable by Node's CJS/ESM interop
 // (cjs-module-lexer) at runtime, so `import { create } from 'enhanced-resolve'` throws
@@ -16,9 +18,21 @@ import WebcomponentStyleLoader from './resolveWebcomponentStyleLoaderPath.cjs'
 // default import is the Node-recommended workaround.
 const { create: createEnhancedResolver } = enhancedResolve
 
+export enum StyleStrategy {
+  // app builds: the css reaches the dom through a `<style>` tag (style-loader); `raw`: the css stays inside the js
+  INJECT = 'inject',
+  // app builds: the css goes to a css bundle (mini-css-extract-plugin)
+  EXTRACT = 'extract',
+  // library builds (`raw` / `layer`): a js module (+ typings, + layered css) is written per stylesheet instead of bundling
+  EMIT = 'emit',
+}
+
 export const styleConfigFactory = ({
   raw = false,
-  extract = false,
+  layer = false,
+  strategy = StyleStrategy.INJECT,
+  // `layer` only: whether the raw css is bundled (`css`), or `getCss()` reads it from the document where needed
+  rawCssExport = RawCssExport.ALWAYS,
   sourceMap = false,
   typedStyles = false,
   modules = undefined as
@@ -28,38 +42,54 @@ export const styleConfigFactory = ({
   parser = undefined as 'postcss' | 'postcss-scss' | undefined,
   aliases = {} as Record<string, string>,
 } = {}) => {
+  if (raw && layer) {
+    throw new Error('`raw` and `layer` are mutually exclusive')
+  }
   const loaders = []
 
+  // Order matters: the emit / typings loaders evaluate the rest of the chain at build time, so the dom loaders
+  // (style-loader, mini-css-extract-plugin) must come before them, and the raw loader (adding `css`) after them.
+  // Library builds (emitting) write their own typings, next to the emitted js.
   if (raw) {
-    loaders.push({
-      loader: WebcomponentStyleLoader,
-      options: {
-        raw: true,
-        emit: extract,
-        typings: typedStyles,
-      },
-    })
-  } else {
-    if (extract) {
-      loaders.push({
-        loader: MiniCssExtractPlugin.loader,
-        options: {
-          publicPath: './',
-        },
-      })
+    if (strategy === StyleStrategy.INJECT) {
+      if (typedStyles) {
+        loaders.push({ loader: loaderPaths.typedStylesLoader })
+      }
     } else {
-      loaders.push({ loader: 'style-loader' })
+      // the css stays inside the js, so extracting it can only mean emitting the js
+      loaders.push({ loader: loaderPaths.emitStylesLoader })
     }
-
+    loaders.push({ loader: loaderPaths.rawStyleLoader })
+  } else if (layer) {
+    // the js module keeps the exports plus the adoptable `stylesheet`;
+    // the wrapped css reaches the dom like any css (`@media not all` keeps it inert there)
+    if (strategy === StyleStrategy.EMIT) {
+      // the layered css goes next to the emitted js, for the consumer's own css pipeline
+      loaders.push({ loader: loaderPaths.emitStylesLoader, options: { layer: true, rawCssExport } })
+    } else if (strategy === StyleStrategy.EXTRACT) {
+      loaders.push(
+        { loader: loaderPaths.layerStylesheetLoader, options: { rawCssExport } },
+        { loader: MiniCssExtractPlugin.loader, options: { publicPath: './' } },
+      )
+      if (typedStyles) {
+        loaders.push({ loader: loaderPaths.typedStylesLoader, options: { layer: true, rawCssExport } })
+      }
+    } else {
+      loaders.push({ loader: loaderPaths.layerStylesheetLoader, options: { rawCssExport } }, { loader: 'style-loader' })
+      if (typedStyles) {
+        loaders.push({ loader: loaderPaths.typedStylesLoader, options: { layer: true, rawCssExport } })
+      }
+    }
+  } else {
+    // standard pcss
+    if (strategy === StyleStrategy.INJECT) {
+      loaders.push({ loader: 'style-loader' })
+    } else {
+      // there's no per-stylesheet js worth emitting, so emitting means extracting
+      loaders.push({ loader: MiniCssExtractPlugin.loader, options: { publicPath: './' } })
+    }
     if (typedStyles) {
-      loaders.push({
-        loader: WebcomponentStyleLoader,
-        options: {
-          raw: false,
-          emit: false,
-          typings: true,
-        },
-      })
+      loaders.push({ loader: loaderPaths.typedStylesLoader })
     }
   }
 
@@ -86,7 +116,8 @@ export const styleConfigFactory = ({
             },
             sourceMap,
           }
-        : { modules: false }),
+        : // icss: the layer plugin exports `layerName` through `:export`
+          { modules: layer ? { mode: 'icss' } : false }),
     },
   }
 
@@ -126,8 +157,11 @@ export const styleConfigFactory = ({
             'postcss-preset-env',
             {
               stage: 3,
+              // the polyfill would compile the `@layer` blocks away
+              ...(layer ? { features: { 'cascade-layers': false } } : {}),
             },
           ],
+          ...(layer ? [wrapInLayerPlugin] : []),
         ],
       },
     },

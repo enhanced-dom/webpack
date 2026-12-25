@@ -30,7 +30,7 @@ const ATTRIBUTION_SECTION_TITLES: Record<AttributionType, string> = {
 
 // `fs` is injected rather than imported directly, so this can run against either the real
 // filesystem (CLI usage) or an in-memory one (tests) - mirrors the ISyncFileSystem sync-cast
-// pattern used by WebcomponentStyleLoader.ts/HtmlInlineSourcePlugin.ts for the same reason.
+// pattern used by TypedStylesLoader.ts/HtmlInlineSourcePlugin.ts for the same reason.
 function walk(fs: ISyncFileSystem, dir: string, files: string[] = []) {
   fs.readdirSync(dir).forEach((name) => {
     const fullPath = path.join(dir, name)

@@ -8,7 +8,7 @@ type TemplateExecutionDataType = AsyncSeriesWaterfallHookDataType<Hooks['afterTe
 
 // The compiler's inputFileSystem is only officially typed with async (callback) methods, but in
 // practice it's either Node's real `fs` or a MemoryFS (substituted in tests) - both also expose
-// these Sync equivalents. Same compromise WebcomponentStyleLoader.ts and @enhanced-dom/intl's
+// these Sync equivalents. Same compromise TypedStylesLoader.ts and @enhanced-dom/intl's
 // webpack.plugin.ts make for the same reason. Note: neither exposes `existsSync`, so existence is
 // derived from `statSync` instead.
 interface ISyncFileSystem {
