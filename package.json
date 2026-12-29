@@ -1,6 +1,6 @@
 {
   "name": "@enhanced-dom/webpack",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Helpers for webpack configuration",
   "keywords": [],
   "repository": "https://github.com/enhanced-dom/webpack.git",
@@ -56,14 +56,11 @@
     "source-map-loader": "^5.0.0",
     "style-loader": "^4.0.0",
     "terser-webpack-plugin": "^5.6.1",
-    "webpack": "^5.114.1",
     "webpack-bundle-analyzer": "^5.4.3",
-    "webpack-cli": "^7.3.3",
-    "webpack-dev-server": "^6.4.1",
     "webpack-license-plugin": "^4.5.1"
   },
   "devDependencies": {
-    "@enhanced-dom/claude": "^0.3.3",
+    "@enhanced-dom/claude": "^0.3.4",
     "@enhanced-dom/jest": "^0.3.1",
     "@enhanced-dom/lint": "^0.4.3",
     "@types/memory-fs": "^0.3.7",
@@ -72,7 +69,10 @@
     "@types/webpack-bundle-analyzer": "^4.7.0"
   },
   "peerDependencies": {
-    "@enhanced-dom/css": "^0.5.3"
+    "@enhanced-dom/css": "^0.5.3",
+    "webpack": "^5.114.1",
+    "webpack-cli": "^7.3.3",
+    "webpack-dev-server": "^6.4.1"
   },
   "peerDependenciesMeta": {
     "@enhanced-dom/css": {
