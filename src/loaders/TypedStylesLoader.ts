@@ -1,12 +1,10 @@
 import path from 'path'
 import { type PitchLoaderDefinitionFunction } from 'webpack'
 
-import { type RawCssExport } from './layer.helpers'
 import { importStyleModule, typingsCode } from './styleLoaders.helpers'
 
 interface ITypedStylesLoaderOptions {
   layer?: boolean
-  rawCssExport?: RawCssExport
 }
 
 // The compiler's outputFileSystem is only officially typed with async (callback) methods, but in
@@ -24,8 +22,8 @@ interface ISyncFileSystem {
 // PitchLoaderDefinitionFunction's return type has no Promise<void>, hence the explicit `this` typing instead.
 export async function pitch(this: ThisParameterType<PitchLoaderDefinitionFunction<ITypedStylesLoaderOptions>>, remainingRequest: string) {
   const { values } = await importStyleModule(this, remainingRequest)
-  const { layer = false, rawCssExport } = this.getOptions()
-  const code = typingsCode(Object.keys(values), layer, rawCssExport)
+  const { layer = false } = this.getOptions()
+  const code = typingsCode(Object.keys(values), layer)
   const dtsPath = `${this.resourcePath}.d.ts`
   const outputFs = this._compiler!.outputFileSystem as unknown as ISyncFileSystem
   if (!outputFs.existsSync(path.dirname(dtsPath))) {

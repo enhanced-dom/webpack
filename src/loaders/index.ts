@@ -8,9 +8,7 @@ import imageImport from 'remark-embed-images'
 // source under ts-jest and the compiled `.js` in the built output alike) - delegated to a plain `.cjs`
 // sibling since this file's own build output has no `require` at all (see that file for why).
 import loaderPaths from './loaderPaths.cjs'
-import { RawCssExport, wrapInLayerPlugin } from './layer.helpers'
-
-export { RawCssExport }
+import { wrapInLayerPlugin } from './layer.helpers'
 
 // `enhanced-resolve`'s named exports aren't statically analyzable by Node's CJS/ESM interop
 // (cjs-module-lexer) at runtime, so `import { create } from 'enhanced-resolve'` throws
@@ -31,8 +29,6 @@ export const styleConfigFactory = ({
   raw = false,
   layer = false,
   strategy = StyleStrategy.INJECT,
-  // `layer` only: whether the raw css is bundled (`css`), or `getCss()` reads it from the document where needed
-  rawCssExport = RawCssExport.ALWAYS,
   sourceMap = false,
   typedStyles = false,
   modules = undefined as
@@ -65,19 +61,16 @@ export const styleConfigFactory = ({
     // the wrapped css reaches the dom like any css (`@media not all` keeps it inert there)
     if (strategy === StyleStrategy.EMIT) {
       // the layered css goes next to the emitted js, for the consumer's own css pipeline
-      loaders.push({ loader: loaderPaths.emitStylesLoader, options: { layer: true, rawCssExport } })
+      loaders.push({ loader: loaderPaths.emitStylesLoader, options: { layer: true } })
     } else if (strategy === StyleStrategy.EXTRACT) {
-      loaders.push(
-        { loader: loaderPaths.layerStylesheetLoader, options: { rawCssExport } },
-        { loader: MiniCssExtractPlugin.loader, options: { publicPath: './' } },
-      )
+      loaders.push({ loader: loaderPaths.layerStylesheetLoader }, { loader: MiniCssExtractPlugin.loader, options: { publicPath: './' } })
       if (typedStyles) {
-        loaders.push({ loader: loaderPaths.typedStylesLoader, options: { layer: true, rawCssExport } })
+        loaders.push({ loader: loaderPaths.typedStylesLoader, options: { layer: true } })
       }
     } else {
-      loaders.push({ loader: loaderPaths.layerStylesheetLoader, options: { rawCssExport } }, { loader: 'style-loader' })
+      loaders.push({ loader: loaderPaths.layerStylesheetLoader }, { loader: 'style-loader' })
       if (typedStyles) {
-        loaders.push({ loader: loaderPaths.typedStylesLoader, options: { layer: true, rawCssExport } })
+        loaders.push({ loader: loaderPaths.typedStylesLoader, options: { layer: true } })
       }
     }
   } else {

@@ -1,16 +1,7 @@
 import { createHash } from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import { parse, type AtRule as PostcssAtRule, type ChildNode, type Declaration, type Plugin } from 'postcss'
-
-// Where the stylesheet can't be adopted (no `stylesheet`), `getCss()` gives the css for a <style> instead ('' otherwise).
-export enum RawCssExport {
-  // the css text is bundled and exported as `css` (e.g. for server-side / declarative shadow dom rendering);
-  // `getCss()` returns it
-  ALWAYS = 'always',
-  // no css text in the js: `getCss()` reads it at run time from the layer the document loaded (through the cssom)
-  FALLBACK = 'fallback',
-}
+import { type AtRule as PostcssAtRule, type ChildNode, type Declaration, type Plugin } from 'postcss'
 
 const readPackageName = () => {
   try {
@@ -28,15 +19,6 @@ export const getLayerName = (resourcePath: string) => {
   const hash = createHash('sha256').update(`${readPackageName()}:${relativePath}`).digest('hex').slice(0, 8)
   return `${path.parse(resourcePath).name.replace(/[^\w-]/g, '-')}-${hash}`
 }
-
-// The inverse of `wrapInLayerPlugin`, as the layers repository does when adopting:
-// inside a <style> of the adopting root, layered rules would lose to unlayered ones.
-export const unwrapLayerCss = (wrappedCss: string) =>
-  parse(wrappedCss)
-    .nodes.flatMap((node) => (node.type === 'atrule' && node.name === 'media' && node.params === 'not all' ? (node.nodes ?? []) : []))
-    .flatMap((node) => (node.type === 'atrule' && node.name === 'layer' ? (node.nodes ?? []) : []))
-    .map((node) => node.toString())
-    .join('\n')
 
 // The layer's rules as the document loaded them (`@media not all` and the layer wrapper dropped, as when adopting),
 // read when called: the css bundle may load after the module runs. `layersRepository` doesn't exist where this is
@@ -60,14 +42,14 @@ const documentLayerCssCode = `() => {
     .join('\\n')
 }`
 
+// Where the stylesheet can't be adopted (no `stylesheet`), `getCss()` gives the css for a <style> instead ('' otherwise).
+// The css text is never bundled into the js: the layer lives in the consumer's css bundle.
 // Needs a `layerName` binding in scope. The consumer needs `@enhanced-dom/css` installed.
-export const layerStylesheetCode = (wrappedCss: string, rawCssExport: RawCssExport) => [
+export const layerStylesheetCode = () => [
   `import { layersRepository } from '@enhanced-dom/css'`,
   // not strict: the css bundle may load after the module runs, the stylesheet fills in once it does
   `export const stylesheet = layersRepository?.getStylesheet(layerName, false)`,
-  ...(rawCssExport === RawCssExport.FALLBACK
-    ? [`export const getCss = ${documentLayerCssCode}`]
-    : [`export const css = ${JSON.stringify(unwrapLayerCss(wrappedCss))}`, `export const getCss = () => (stylesheet ? '' : css)`]),
+  `export const getCss = ${documentLayerCssCode}`,
 ]
 
 const generateLayerName = (resourcePath: string | undefined) => {

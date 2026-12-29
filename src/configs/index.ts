@@ -1,19 +1,17 @@
 import IgnoreEmitWebpackPlugin from 'ignore-emit-webpack-plugin'
 import MiniCssExtractPlugin from 'mini-css-extract-plugin'
 
-import { type RawCssExport, styleConfigFactory, StyleStrategy } from '../loaders'
+import { styleConfigFactory, StyleStrategy } from '../loaders'
 import { unrelatedAssetsRegex } from './typedStyles.helpers'
 
 export const typedStylesConfigFactory = ({
   raw,
   layer,
-  rawCssExport,
   filePaths,
   outputPath,
 }: {
   raw?: boolean
   layer?: boolean
-  rawCssExport?: RawCssExport
   filePaths: string[]
   outputPath?: string
 }) => {
@@ -28,11 +26,11 @@ export const typedStylesConfigFactory = ({
       rules: [
         {
           test: /\.(pcss|css)$/,
-          use: styleConfigFactory({ raw, layer, rawCssExport, typedStyles: true, parser: 'postcss', strategy }),
+          use: styleConfigFactory({ raw, layer, typedStyles: true, parser: 'postcss', strategy }),
         },
         {
           test: /\.(scss|sass)$/,
-          use: styleConfigFactory({ raw, layer, rawCssExport, typedStyles: true, parser: 'postcss-scss', strategy }),
+          use: styleConfigFactory({ raw, layer, typedStyles: true, parser: 'postcss-scss', strategy }),
         },
       ],
     },

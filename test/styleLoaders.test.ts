@@ -3,7 +3,7 @@ import MiniCssExtractPlugin from 'mini-css-extract-plugin'
 import path from 'path'
 
 import { getInMemoryCompiler } from '../src/compiler.helpers'
-import { RawCssExport, styleConfigFactory, StyleStrategy } from '../src/loaders'
+import { styleConfigFactory, StyleStrategy } from '../src/loaders'
 import { getLayerName } from '../src/loaders/layer.helpers'
 
 // This package is built as real ESM (`package.json`'s `"type": "module"`), and webpack decides how
@@ -198,7 +198,7 @@ describe('style loaders', () => {
       expect(dts).toContain('export const gap: string;')
       expect(dts).toContain('export const layerName: string;')
       expect(dts).toContain('export const stylesheet: CSSStyleSheet | undefined;')
-      expect(dts).toContain('export const css: string;')
+      expect(dts).not.toContain('export const css')
       expect(dts).toContain('export const getCss: () => string;')
     },
     60 * 1000,
@@ -236,30 +236,13 @@ describe('style loaders', () => {
     60 * 1000,
   )
 
-  test.each([StyleStrategy.EMIT, StyleStrategy.EXTRACT, StyleStrategy.INJECT])(
-    'LAYER-8: by default (%s) the raw css is bundled as `css`, without the layer wrapper, and `getCss` falls back to it',
-    async (strategy) => {
-      const testFolder = path.join(__dirname, `style_layer_css_always_${strategy}_test`)
-      const { outputFileSystem } = await compileLayered(testFolder, strategy, '@layer my-button { .foo { color: red; } }')
-      const js = outputFileSystem.readFileSync(
-        path.join(testFolder, strategy === StyleStrategy.EMIT ? 'style.css.js' : 'bundle.js'),
-        'utf-8',
-      )
-      const cssExport = js.match(/(?:export )?const css = (.*)/)?.[1] ?? ''
-      expect(cssExport).toMatch(/^\\?".*\.foo.*color: ?red/)
-      expect(cssExport).not.toMatch(/@layer|@media/)
-      expect(js).toMatch(/(?:export )?const getCss = \(\) => \(?stylesheet \? (''|\\'\\') : css\)?/)
-    },
-    60 * 1000,
-  )
-
   test.each([StyleStrategy.EMIT, StyleStrategy.EXTRACT])(
-    'LAYER-9: with the fallback raw css export (%s), no css text is bundled: `getCss` reads the layer from the document instead',
+    'LAYER-8: no css text is bundled (%s): `getCss` reads the layer from the document instead',
     async (strategy) => {
-      const testFolder = path.join(__dirname, `style_layer_css_fallback_${strategy}_test`)
+      const testFolder = path.join(__dirname, `style_layer_css_not_bundled_${strategy}_test`)
       const { outputFileSystem } = await compileStyles(
         testFolder,
-        { layer: true, strategy, typedStyles: true, rawCssExport: RawCssExport.FALLBACK },
+        { layer: true, strategy, typedStyles: true },
         '@layer my-button { .foo { color: red; } }',
         strategy === StyleStrategy.EMIT ? ['layerName'] : ['layerName', 'stylesheet', 'getCss'],
       )

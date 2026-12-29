@@ -1,7 +1,5 @@
 import { type LoaderContext } from 'webpack'
 
-import { RawCssExport } from './layer.helpers'
-
 // Evaluates the rest of the loader chain at build time, to read the stylesheet module's exports.
 // `content` is css-loader's default export (its `toString()` gives the css).
 export const importStyleModule = async (context: LoaderContext<unknown>, remainingRequest: string) => {
@@ -15,15 +13,8 @@ export const importStyleModule = async (context: LoaderContext<unknown>, remaini
   return { content, values }
 }
 
-// `rawCssExport` (layer only): `css` is only there when it's bundled
-export const typingsCode = (exportNames: string[], layer: boolean, rawCssExport = RawCssExport.ALWAYS) =>
+export const typingsCode = (exportNames: string[], layer: boolean) =>
   [
     ...exportNames.map((exportName) => `export const ${exportName}: string;`),
-    ...(layer
-      ? [
-          'export const stylesheet: CSSStyleSheet | undefined;',
-          ...(rawCssExport === RawCssExport.ALWAYS ? ['export const css: string;'] : []),
-          'export const getCss: () => string;',
-        ]
-      : []),
+    ...(layer ? ['export const stylesheet: CSSStyleSheet | undefined;', 'export const getCss: () => string;'] : []),
   ].join('\n')
